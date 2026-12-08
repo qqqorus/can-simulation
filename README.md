@@ -22,6 +22,8 @@ Output: a summary (frames, bus load, latency) and a frame log in
 - `attacks.py`    - replay and injection attacker nodes
 - `run_baseline.py` - unprotected baseline experiment
 - `run_attack_baseline.py` - attacks against the unprotected baseline
+- `secure.py`     - scheme 1: counter + truncated MAC in a second frame (TC and implement)
+- `run_scheme1.py` - scheme 1 experiment with optional replay / injection attacks
 
     python3 run_attack_baseline.py               # replay + injection, expect 100 % success
     python3 run_attack_baseline.py --attack replay --jitter-ms 5 --seed 3
@@ -34,6 +36,27 @@ produce genuinely different traffic.
 
 Attack frames carry a ground-truth label (`meta["origin"]`) used only to
 count attack success; the implement never uses it to decide anything.
+
+## Scheme 1 (counter + truncated tag)
+
+    python3 run_scheme1.py                                   # 4-byte tag, no attack
+    python3 run_scheme1.py --attack both --tag-bytes 4
+    python3 run_scheme1.py --tag-bytes 1 --attack injection --attack-count 3000 --attack-period-ms 10
+    python3 run_scheme1.py --mac cmac                        # AES-CMAC (needs: pip install cryptography)
+
+Design (see the docstring in `secure.py`): each command is followed by a second
+frame carrying a 16-bit counter and a truncated tag (DLC = 2 + tag bytes, so a
+shorter tag also shortens the frame). The implement holds each command until a
+valid tag arrives, accepts only counters 1..window ahead of the last accepted
+one, and discards commands whose tag does not arrive within the timeout.
+
+Assumptions to state in the paper: a session key is already shared (as in
+Brodie & Oksanen, 2025) and the counter restarts at 0 for each session; the
+authentication PGN is a placeholder; the attacker does not know the key and
+guesses tags; the injector uses a counter `--forge-ahead` steps beyond the last
+one it has seen. Note that an accepted forgery with a far-ahead counter moves
+the receiver's counter forward, so later legitimate frames can be rejected
+(a counter-desynchronisation denial of service). Report this if you observe it.
 
 ## Validate against hand calculation
 
@@ -58,6 +81,6 @@ isobus.net database. The frame-length formula follows Davis et al. (2007).
 ## Next steps
 
 1. (done) Attacker nodes: replay and injection against the baseline.
-2. Scheme 1: counter + truncated tag in a second frame.
+2. (done) Scheme 1: counter + truncated tag in a second frame.
 3. Scheme 2: batched tag over N commands.
 4. Experiment runner and plotting (pandas, matplotlib).
