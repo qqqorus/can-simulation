@@ -4,6 +4,10 @@ Both attackers have ordinary access to the bus (a compromised or rogue node).
 They need no key: on a plain ISO 11783 / CAN bus nothing authenticates the
 sender, so a frame with the right ID and payload is accepted.
 
+The forged setpoint value (1,000,000) is deliberately outside the range the TC
+uses (0-9,999) so that a forged command can never be bit-identical to a
+legitimate one; otherwise an "accepted" forgery could be a harmless coincidence.
+
 Frames they send carry meta["origin"] = "replay" or "injection". This label is
 GROUND TRUTH used only to compute attack success; the implement never reads it
 to make decisions.
@@ -43,7 +47,7 @@ class ReplayAttacker(Node):
 
 class InjectionAttacker(Node):
     """Forges process-data commands using the TC's identifier."""
-    def __init__(self, name, start_time, period_s, count, forged_value=9999,
+    def __init__(self, name, start_time, period_s, count, forged_value=1_000_000,
                  element=0):
         super().__init__(name)
         self.start_time, self.period, self.count = start_time, period_s, count
@@ -75,7 +79,7 @@ class ForgingInjector(Node):
     only remaining barrier (success probability about 2^(-8 * tag_bytes)).
     """
     def __init__(self, name, start_time, period_s, count, tag_bytes, rng,
-                 ahead=10, forged_value=9999, element=0):
+                 ahead=10, forged_value=1_000_000, element=0):
         super().__init__(name)
         self.start_time, self.period, self.count = start_time, period_s, count
         self.tag_bytes, self.rng, self.ahead = tag_bytes, rng, ahead

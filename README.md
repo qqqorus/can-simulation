@@ -26,6 +26,8 @@ Output: a summary (frames, bus load, latency) and a frame log in
 - `run_scheme1.py` - scheme 1 experiment with optional replay / injection attacks
 - (`secure.py` also holds scheme 2: one tag over N commands)
 - `run_scheme2.py` - scheme 2 experiment with optional attacks
+- `experiments.py` - sweeps schemes / tag lengths / batch sizes over many seeds, writes CSVs
+- `plot_results.py` - figures from the summary CSVs (needs matplotlib)
 
     python3 run_attack_baseline.py               # replay + injection, expect 100 % success
     python3 run_attack_baseline.py --attack replay --jitter-ms 5 --seed 3
@@ -83,6 +85,31 @@ about 0.2 % to about 13 %). Report both effects.
 Pairing assumes in-order delivery (true in this lossless model). Batches of
 N commands that span several 100 ms command cycles (N larger than --elements)
 add up to (N / elements - 1) cycles of verification delay.
+
+## Experiments and figures
+
+    python3 experiments.py --suite all --seeds 20      # about 1.5 minutes
+    python3 plot_results.py --in results
+
+Two suites: `overhead` (no attack; tag length 8-48 bits, batch size N = 3/6/12,
+6 and 12 background senders) and `attacks` (3,000 replay + 3,000 injection
+attempts, 10 ms apart, for 1-byte and 4-byte tags; scheme 2 with and without
+`--resync`). Traffic jitter is on (5 ms) so that seeds give different traffic.
+Bus load barely varies between seeds because the frame counts are fixed; latency
+and attack outcomes do. Attack success is pooled over all seeds and given with a
+Wilson 95 % interval; other metrics are mean with a t-based 95 % CI.
+Output: raw_*.csv (one row per run), summary_*.csv, fig_overhead.png, fig_attacks.png.
+
+Forged commands use a setpoint (1,000,000) outside the TC's range (0-9,999), so a
+forgery can never be bit-identical to a legitimate command.
+
+Observation to explain, not a bug: with a 1-byte tag, injection success in
+scheme 1 (about 0.5 %) is above one guess at 2^-8 (0.39 %). The implement
+matches each tag against every pending command, so every authentication frame,
+including legitimate ones, is an extra chance for a stale or forged pending
+command to match by luck. The same effect explains replay success of about
+2.6 % at 1 byte, and the large increase with `--resync` (more windows tested
+per tag).
 
 ## Validate against hand calculation
 
