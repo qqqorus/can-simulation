@@ -86,6 +86,19 @@ Pairing assumes in-order delivery (true in this lossless model). Batches of
 N commands that span several 100 ms command cycles (N larger than --elements)
 add up to (N / elements - 1) cycles of verification delay.
 
+## Scheme 3: CuMAC-style cumulative MAC (`cumac.py`, `run_cumac.py`)
+
+An adaptation inspired by Li, Kumar, Park & Yang (IEEE IoT Journal, 2021), NOT a reproduction
+of their encoding. Full 128-bit MAC per command; the auth frame carries seg_0 of this MAC in the
+clear plus an XOR parity of later segments of the previous L-1 MACs. Immediate strength is
+8*s bits, full strength 8*s*L bits after L-1 further frames.
+
+    python3 run_cumac.py --tag-bytes 1 --depth 4 --attack both
+
+`experiments.py` and `plot_results.py` now include it (and `fig_cumac.png`). Plot and CSV labels
+use readable names instead of "S1/S2".
+
+
 ## Experiments and figures
 
     python3 experiments.py --suite all --seeds 20      # about 1.5 minutes
@@ -136,4 +149,5 @@ isobus.net database. The frame-length formula follows Davis et al. (2007).
 1. (done) Attacker nodes: replay and injection against the baseline.
 2. (done) Scheme 1: counter + truncated tag in a second frame.
 3. (done) Scheme 2: batched tag over N commands.
-4. Experiment runner and plotting (pandas, matplotlib).
+4. (done) Scheme 3: cumac
+5. Experiment runner and plotting (pandas, matplotlib).
