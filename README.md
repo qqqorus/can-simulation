@@ -24,6 +24,8 @@ Output: a summary (frames, bus load, latency) and a frame log in
 - `run_attack_baseline.py` - attacks against the unprotected baseline
 - `secure.py`     - scheme 1: counter + truncated MAC in a second frame (TC and implement)
 - `run_scheme1.py` - scheme 1 experiment with optional replay / injection attacks
+- (`secure.py` also holds scheme 2: one tag over N commands)
+- `run_scheme2.py` - scheme 2 experiment with optional attacks
 
     python3 run_attack_baseline.py               # replay + injection, expect 100 % success
     python3 run_attack_baseline.py --attack replay --jitter-ms 5 --seed 3
@@ -58,6 +60,30 @@ one it has seen. Note that an accepted forgery with a far-ahead counter moves
 the receiver's counter forward, so later legitimate frames can be rejected
 (a counter-desynchronisation denial of service). Report this if you observe it.
 
+## Scheme 2 (one tag over a batch of N commands)
+
+    python3 run_scheme2.py --batch-size 6                    # 4-byte tag, N = 6
+    python3 run_scheme2.py --batch-size 12 --attack both
+    python3 run_scheme2.py --batch-size 6 --attack replay --resync
+
+After every N commands the TC sends one frame with a batch counter and a
+truncated tag over the whole batch. Bus overhead falls to about 1/N extra frames
+per command, but a command is verified only when its batch's tag arrives.
+`--batch-size 1` reproduces scheme 1's overhead (useful sanity check).
+
+The implement checks the OLDEST N pending commands against each tag. Without
+`--resync`, a single stray command (forged or replayed) misaligns the pairing
+and every later batch fails (the model shows this: about 2/3 of commands rejected
+when an attack starts at 20 s of 60 s). With `--resync` the receiver tries every
+contiguous window of N pending commands, which recovers, but costs many more
+MAC computations (`Receiver MAC computations`) and gives an attacker several
+tag guesses per forged frame (with a 1-byte tag, forgery success rose from
+about 0.2 % to about 13 %). Report both effects.
+
+Pairing assumes in-order delivery (true in this lossless model). Batches of
+N commands that span several 100 ms command cycles (N larger than --elements)
+add up to (N / elements - 1) cycles of verification delay.
+
 ## Validate against hand calculation
 
 One 8-byte extended frame = 54 + 64 + 13 = 131 bits without stuffing
@@ -82,5 +108,5 @@ isobus.net database. The frame-length formula follows Davis et al. (2007).
 
 1. (done) Attacker nodes: replay and injection against the baseline.
 2. (done) Scheme 1: counter + truncated tag in a second frame.
-3. Scheme 2: batched tag over N commands.
+3. (done) Scheme 2: batched tag over N commands.
 4. Experiment runner and plotting (pandas, matplotlib).
