@@ -9,7 +9,8 @@ def build(args):
     rng = random.Random(args.seed)
     sim = Simulator(stuffing=args.stuffing)
     tc = TaskController("TC", period_s=1 / args.cmd_rate_hz,
-                        n_elements=args.elements, rng=rng)
+                        n_elements=args.elements, rng=rng,
+                        jitter_s=args.jitter_ms / 1000)
     impl = Implement("IMPL")
     sim.add_node(tc)
     sim.add_node(impl)
@@ -17,7 +18,8 @@ def build(args):
         pgn = iso.PGN_GROUND_SPEED if i % 2 == 0 else iso.PGN_WHEEL_SPEED
         cid = iso.make_id(6, pgn, 0x10 + i)
         sim.add_node(PeriodicSender(f"BG{i}", cid, args.bg_period_ms / 1000, rng,
-                                    offset_s=rng.random() * args.bg_period_ms / 1000))
+                                    offset_s=rng.random() * args.bg_period_ms / 1000,
+                                    jitter_s=args.jitter_ms / 1000))
     return sim, impl
 
 
@@ -42,6 +44,8 @@ def main():
     p.add_argument("--elements", type=int, default=6, help="process-data elements per cycle")
     p.add_argument("--bg-senders", type=int, default=6)
     p.add_argument("--bg-period-ms", type=float, default=100.0)
+    p.add_argument("--jitter-ms", type=float, default=0.0,
+                   help="random +/- jitter on each send period (0 = perfectly periodic)")
     p.add_argument("--stuffing", choices=["worst", "none"], default="worst")
     p.add_argument("--out", default="results/baseline_frames.csv")
     args = p.parse_args()
