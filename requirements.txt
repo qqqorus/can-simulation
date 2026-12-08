@@ -1,0 +1,6 @@
+# Baseline simulation uses only the Python standard library.
+# Needed later for the authentication schemes and analysis:
+cryptography
+numpy
+pandas
+matplotlib
